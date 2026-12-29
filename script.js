@@ -58,6 +58,33 @@
     { x: 660, y: 366, w: 185, h: 28 },
   ];
 
+  // Playable character state (Obsidian Ember Sentinel)
+  const player = {
+    x: 480,
+    y: 296 - 46,
+    w: 26,
+    h: 46,
+    vx: 0,
+    vy: 0,
+    facing: 1,
+    onGround: true,
+    coyoteTimer: 0,
+    jumpBuffer: 0,
+    walkCycle: 0,
+    scaleX: 1,
+    scaleY: 1,
+    state: "idle",
+    invulnTimer: 0,
+  };
+
+  const keys = {
+    left: false,
+    right: false,
+    jump: false,
+  };
+
+  const dustParticles = [];
+
   // Rising glowing embers
   const embers = Array.from({ length: 42 }, () => createEmber(true));
 
@@ -391,6 +418,315 @@
     }
   }
 
+  function spawnDust(x, y, count = 5) {
+    for (let i = 0; i < count; i += 1) {
+      dustParticles.push({
+        x: x + (Math.random() - 0.5) * 14,
+        y: y + (Math.random() - 0.5) * 4,
+        vx: (Math.random() - 0.5) * 65,
+        vy: -20 - Math.random() * 55,
+        radius: 1.5 + Math.random() * 2.5,
+        life: 0.3 + Math.random() * 0.25,
+        maxLife: 0.55,
+      });
+    }
+  }
+
+  function respawnPlayer() {
+    player.x = 480;
+    player.y = platforms[1].y - player.h;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = true;
+    player.scaleX = 1.25;
+    player.scaleY = 0.78;
+    player.invulnTimer = 0.9;
+    spawnDust(player.x, player.y + player.h, 10);
+  }
+
+  function updatePlayer(dt) {
+    const accel = player.onGround ? 1950 : 1250;
+    const friction = player.onGround ? 15 : 3.2;
+    const maxSpeed = 270;
+    const gravity = 1280;
+    const jumpSpeed = 530;
+
+    if (player.invulnTimer > 0) {
+      player.invulnTimer = Math.max(0, player.invulnTimer - dt);
+    }
+
+    // Smooth horizontal movement
+    if (gameStarted) {
+      let inputDir = 0;
+      if (keys.left) inputDir -= 1;
+      if (keys.right) inputDir += 1;
+
+      if (inputDir !== 0) {
+        player.vx += inputDir * accel * dt;
+        player.facing = inputDir;
+      } else {
+        player.vx -= player.vx * Math.min(1, friction * dt);
+        if (Math.abs(player.vx) < 4) player.vx = 0;
+      }
+
+      if (Math.abs(player.vx) > maxSpeed) {
+        player.vx = Math.sign(player.vx) * maxSpeed;
+      }
+    } else {
+      player.vx = 0;
+    }
+
+    // Coyote time & jump buffer
+    if (player.onGround) {
+      player.coyoteTimer = 0.1;
+    } else {
+      player.coyoteTimer = Math.max(0, player.coyoteTimer - dt);
+    }
+
+    if (player.jumpBuffer > 0) {
+      player.jumpBuffer = Math.max(0, player.jumpBuffer - dt);
+    }
+
+    if (gameStarted && player.jumpBuffer > 0 && player.coyoteTimer > 0) {
+      player.vy = -jumpSpeed;
+      player.onGround = false;
+      player.coyoteTimer = 0;
+      player.jumpBuffer = 0;
+      player.scaleX = 0.82;
+      player.scaleY = 1.22;
+      spawnDust(player.x, player.y + player.h, 7);
+    }
+
+    // Gravity
+    const prevBottom = player.y + player.h;
+    player.vy = Math.min(player.vy + gravity * dt, 780);
+
+    // Move horizontally and keep within cavern walls
+    player.x += player.vx * dt;
+    const minX = 76;
+    const maxX = VIEW_WIDTH - 76;
+    if (player.x < minX) {
+      player.x = minX;
+      player.vx = 0;
+    } else if (player.x > maxX) {
+      player.x = maxX;
+      player.vx = 0;
+    }
+
+    // Move vertically and check one-way platform collisions
+    const wasOnGround = player.onGround;
+    player.onGround = false;
+    player.y += player.vy * dt;
+
+    if (player.vy >= 0) {
+      for (const p of platforms) {
+        const withinX = player.x + player.w * 0.42 > p.x && player.x - player.w * 0.42 < p.x + p.w;
+        const crossingTop = prevBottom <= p.y + 8 && player.y + player.h >= p.y;
+        if (withinX && crossingTop) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          if (!wasOnGround) {
+            player.scaleX = 1.24;
+            player.scaleY = 0.78;
+            spawnDust(player.x, p.y, 6);
+          }
+          break;
+        }
+      }
+    }
+
+    // Respawn if player falls into the lava
+    if (player.y > LAVA_LEVEL + 18) {
+      respawnPlayer();
+    }
+
+    // Relax squash & stretch smoothly
+    player.scaleX += (1 - player.scaleX) * Math.min(1, 12 * dt);
+    player.scaleY += (1 - player.scaleY) * Math.min(1, 12 * dt);
+
+    // Animation state & walk cycle
+    if (!player.onGround) {
+      player.state = player.vy < 0 ? "jump" : "fall";
+    } else if (Math.abs(player.vx) > 22) {
+      player.state = "walk";
+      player.walkCycle += (Math.abs(player.vx) / 28) * dt;
+      if (Math.random() < 0.16) {
+        spawnDust(player.x - player.facing * 8, player.y + player.h, 1);
+      }
+    } else {
+      player.state = "idle";
+    }
+  }
+
+  function updateAndDrawDust(dt) {
+    for (let i = dustParticles.length - 1; i >= 0; i -= 1) {
+      const d = dustParticles[i];
+      d.life -= dt;
+      if (d.life <= 0) {
+        dustParticles.splice(i, 1);
+        continue;
+      }
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.vy += 120 * dt;
+
+      const alpha = (d.life / d.maxLife) * 0.55;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.radius * (d.life / d.maxLife), 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 170, 95, ${alpha})`;
+      ctx.fill();
+    }
+  }
+
+  function drawPlayer(time) {
+    const cx = player.x;
+    const bottomY = player.y + player.h;
+
+    if (player.invulnTimer > 0 && Math.floor(time * 18) % 2 === 0) {
+      return;
+    }
+
+    ctx.save();
+    ctx.translate(cx, bottomY);
+    ctx.scale(player.facing * player.scaleX, player.scaleY);
+
+    // Animation offsets
+    const idleBob = player.state === "idle" ? Math.sin(time * 3.4) * 1.8 : 0;
+    const walkBob = player.state === "walk" ? Math.abs(Math.sin(player.walkCycle)) * -3.2 : 0;
+    const bodyLean =
+      player.state === "walk"
+        ? 0.12
+        : player.state === "jump"
+          ? 0.08
+          : player.state === "fall"
+            ? -0.06
+            : 0;
+
+    // Ground contact shadow
+    if (player.onGround) {
+      ctx.fillStyle = "rgba(0, 0, 0, 0.35)";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 14, 4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.translate(0, idleBob + walkBob);
+    ctx.rotate(bodyLean);
+
+    // Swing angles for legs and arms
+    let leftLeg = 0;
+    let rightLeg = 0;
+    let leftArm = 0;
+    let rightArm = 0;
+
+    if (player.state === "walk") {
+      leftLeg = Math.sin(player.walkCycle) * 0.65;
+      rightLeg = -leftLeg;
+      leftArm = -Math.sin(player.walkCycle) * 0.5;
+      rightArm = -leftArm;
+    } else if (player.state === "jump") {
+      leftLeg = -0.45;
+      rightLeg = 0.55;
+      leftArm = -0.8;
+      rightArm = -0.4;
+    } else if (player.state === "fall") {
+      leftLeg = 0.25;
+      rightLeg = -0.2;
+      leftArm = -1.1;
+      rightArm = -0.9;
+    } else {
+      leftArm = Math.sin(time * 2.2) * 0.06;
+      rightArm = -leftArm;
+    }
+
+    // Flowing ember scarf / cape
+    const capeWave = Math.sin(time * 7) * 3.5;
+    const capeTrail = Math.min(18, Math.abs(player.vx) * 0.06);
+    ctx.fillStyle = "#c83e18";
+    ctx.beginPath();
+    ctx.moveTo(-4, -30);
+    ctx.quadraticCurveTo(-15 - capeTrail, -22 + capeWave * 0.4, -20 - capeTrail, -8 + capeWave);
+    ctx.lineTo(-9 - capeTrail * 0.5, -14 + capeWave * 0.5);
+    ctx.closePath();
+    ctx.fill();
+
+    // Back leg
+    ctx.save();
+    ctx.translate(-3, -15);
+    ctx.rotate(rightLeg);
+    ctx.fillStyle = "#191311";
+    ctx.fillRect(-3.5, 0, 7, 15);
+    ctx.restore();
+
+    // Front leg
+    ctx.save();
+    ctx.translate(3, -15);
+    ctx.rotate(leftLeg);
+    ctx.fillStyle = "#2b211d";
+    ctx.fillRect(-3.5, 0, 7, 15);
+    // Boot ember trim
+    ctx.fillStyle = "#ff7d2e";
+    ctx.fillRect(-3.5, 11, 7, 2);
+    ctx.restore();
+
+    // Back arm
+    ctx.save();
+    ctx.translate(-6, -29);
+    ctx.rotate(rightArm);
+    ctx.fillStyle = "#1d1614";
+    ctx.fillRect(-2.5, 0, 5, 13);
+    ctx.restore();
+
+    // Torso (basalt tunic with glowing core seam)
+    ctx.fillStyle = "#2b221e";
+    ctx.beginPath();
+    ctx.moveTo(-9, -32);
+    ctx.lineTo(9, -32);
+    ctx.lineTo(11, -13);
+    ctx.lineTo(-11, -13);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing belt/trim
+    ctx.fillStyle = "#ff8c38";
+    ctx.fillRect(-10, -17, 20, 2.5);
+
+    // Head / obsidian hood
+    ctx.fillStyle = "#241b18";
+    ctx.beginPath();
+    ctx.arc(0, -39, 10.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pointed hood crest
+    ctx.beginPath();
+    ctx.moveTo(-9, -40);
+    ctx.lineTo(-12, -49);
+    ctx.lineTo(2, -47);
+    ctx.closePath();
+    ctx.fill();
+
+    // Glowing visor eye
+    const visorPulse = 0.8 + 0.2 * Math.sin(time * 5);
+    ctx.shadowColor = "rgba(255, 140, 45, 0.9)";
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = `rgba(255, 224, 130, ${visorPulse})`;
+    ctx.fillRect(1, -42, 7.5, 3.2);
+    ctx.shadowBlur = 0;
+
+    // Front arm
+    ctx.save();
+    ctx.translate(6, -29);
+    ctx.rotate(leftArm);
+    ctx.fillStyle = "#352924";
+    ctx.fillRect(-2.5, 0, 5, 13);
+    ctx.fillStyle = "#ff9a3c";
+    ctx.fillRect(-2.5, 10, 5, 2);
+    ctx.restore();
+
+    ctx.restore();
+  }
+
   let lastTime = performance.now();
   let elapsed = 0;
 
@@ -404,6 +740,8 @@
   function startGame() {
     gameStarted = true;
     elapsed = 0;
+    respawnPlayer();
+    player.invulnTimer = 0;
     if (startScreen) {
       startScreen.classList.add("overlay-hidden");
     }
@@ -428,6 +766,31 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && instructionsModal && !instructionsModal.classList.contains("overlay-hidden")) {
       setInstructionsOpen(false);
+      return;
+    }
+
+    if (event.code === "ArrowLeft" || event.code === "KeyA") {
+      keys.left = true;
+    } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+      keys.right = true;
+    } else if (event.code === "ArrowUp" || event.code === "KeyW" || event.code === "Space") {
+      if (gameStarted) {
+        event.preventDefault();
+        if (!keys.jump) {
+          player.jumpBuffer = 0.12;
+        }
+      }
+      keys.jump = true;
+    }
+  });
+
+  window.addEventListener("keyup", (event) => {
+    if (event.code === "ArrowLeft" || event.code === "KeyA") {
+      keys.left = false;
+    } else if (event.code === "ArrowRight" || event.code === "KeyD") {
+      keys.right = false;
+    } else if (event.code === "ArrowUp" || event.code === "KeyW" || event.code === "Space") {
+      keys.jump = false;
     }
   });
 
@@ -436,12 +799,16 @@
     lastTime = now;
     elapsed += dt;
 
+    updatePlayer(dt);
+
     drawCavernBackdrop(elapsed);
     drawVolumetricGlow(elapsed);
     drawBasaltColumns();
     drawStalactites();
     drawSmoke(dt);
     platforms.forEach((p) => drawPlatform(p, elapsed));
+    updateAndDrawDust(dt);
+    drawPlayer(elapsed);
     drawLava(elapsed);
     drawEmbers(dt, elapsed);
 
