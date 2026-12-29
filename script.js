@@ -51,17 +51,29 @@
     { x: 918, w: 48, h: 110 },
   ];
 
-  // Stone platforms suspended above the lava
+  // Multi-tiered basalt stone platforms with gaps and elevated paths
   const platforms = [
-    { x: 115, y: 356, w: 185, h: 28 },
-    { x: 372, y: 296, w: 216, h: 32 },
-    { x: 660, y: 366, w: 185, h: 28 },
+    // Lower tier above the lava
+    { x: 76, y: 418, w: 148, h: 26 },
+    { x: 300, y: 406, w: 138, h: 26 },
+    { x: 526, y: 412, w: 138, h: 26 },
+    { x: 740, y: 402, w: 144, h: 26 },
+    // Middle tier
+    { x: 150, y: 326, w: 162, h: 26 },
+    { x: 392, y: 308, w: 176, h: 30, isSpawn: true },
+    { x: 650, y: 322, w: 162, h: 26 },
+    // Elevated upper paths
+    { x: 240, y: 230, w: 132, h: 24 },
+    { x: 424, y: 210, w: 112, h: 24 },
+    { x: 588, y: 232, w: 132, h: 24 },
   ];
+
+  const spawnPlatform = platforms.find((p) => p.isSpawn) || platforms[0];
 
   // Playable character state (Obsidian Ember Sentinel)
   const player = {
-    x: 480,
-    y: 296 - 46,
+    x: spawnPlatform.x + spawnPlatform.w / 2,
+    y: spawnPlatform.y - 46,
     w: 26,
     h: 46,
     vx: 0,
@@ -433,8 +445,8 @@
   }
 
   function respawnPlayer() {
-    player.x = 480;
-    player.y = platforms[1].y - player.h;
+    player.x = spawnPlatform.x + spawnPlatform.w / 2;
+    player.y = spawnPlatform.y - player.h;
     player.vx = 0;
     player.vy = 0;
     player.onGround = true;
@@ -513,25 +525,34 @@
       player.vx = 0;
     }
 
-    // Move vertically and check one-way platform collisions
+    // Move vertically and check swept one-way platform collisions
     const wasOnGround = player.onGround;
+    const halfFoot = player.w * 0.42;
     player.onGround = false;
     player.y += player.vy * dt;
 
     if (player.vy >= 0) {
+      const nextBottom = player.y + player.h;
+      let landedPlatform = null;
+
       for (const p of platforms) {
-        const withinX = player.x + player.w * 0.42 > p.x && player.x - player.w * 0.42 < p.x + p.w;
-        const crossingTop = prevBottom <= p.y + 8 && player.y + player.h >= p.y;
+        const withinX = player.x + halfFoot > p.x && player.x - halfFoot < p.x + p.w;
+        const crossingTop = prevBottom <= p.y + 4 && nextBottom >= p.y;
         if (withinX && crossingTop) {
-          player.y = p.y - player.h;
-          player.vy = 0;
-          player.onGround = true;
-          if (!wasOnGround) {
-            player.scaleX = 1.24;
-            player.scaleY = 0.78;
-            spawnDust(player.x, p.y, 6);
+          if (!landedPlatform || p.y < landedPlatform.y) {
+            landedPlatform = p;
           }
-          break;
+        }
+      }
+
+      if (landedPlatform) {
+        player.y = landedPlatform.y - player.h;
+        player.vy = 0;
+        player.onGround = true;
+        if (!wasOnGround) {
+          player.scaleX = 1.24;
+          player.scaleY = 0.78;
+          spawnDust(player.x, landedPlatform.y, 6);
         }
       }
     }
