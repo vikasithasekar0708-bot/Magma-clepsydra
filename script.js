@@ -12,7 +12,18 @@
   }
 
   const hudStatus = document.getElementById("hudStatus");
+  const hudSiphon = document.getElementById("hudSiphon");
   const hudCycle = document.getElementById("hudCycle");
+  const sourceWater = document.getElementById("sourceWater");
+  const basinWater = document.getElementById("basinWater");
+  const sourcePct = document.getElementById("sourcePct");
+  const basinPct = document.getElementById("basinPct");
+  const sourceBar = document.getElementById("sourceBar");
+  const basinBar = document.getElementById("basinBar");
+  const siphonToggleBtn = document.getElementById("siphonToggleBtn");
+  const siphonRateInput = document.getElementById("siphonRate");
+  const siphonRateVal = document.getElementById("siphonRateVal");
+  const invertClepsydraBtn = document.getElementById("invertClepsydraBtn");
   const startScreen = document.getElementById("startScreen");
   const startBtn = document.getElementById("startBtn");
   const instructionsBtn = document.getElementById("instructionsBtn");
@@ -24,6 +35,16 @@
 
   let gameStarted = false;
   let gameOver = false;
+
+  // Interactive basalt-crust clepsydra water-meter state
+  const clepsydra = {
+    source: 100,
+    basin: 0,
+    siphonOpen: true,
+    rate: 2,
+    drops: [],
+    dropTimer: 0,
+  };
 
   const VIEW_WIDTH = 960;
   const VIEW_HEIGHT = 540;
@@ -781,11 +802,107 @@
     startScreen.classList.toggle("overlay-hidden", open || gameStarted);
   }
 
+  function syncClepsydraUI() {
+    const src = Math.round(clepsydra.source);
+    const bsn = Math.round(clepsydra.basin);
+
+    if (sourceWater) sourceWater.style.height = `${clepsydra.source}%`;
+    if (basinWater) basinWater.style.height = `${clepsydra.basin}%`;
+    if (sourcePct) sourcePct.textContent = `${src}%`;
+    if (basinPct) basinPct.textContent = `${bsn}%`;
+    if (sourceBar) sourceBar.setAttribute("aria-valuenow", String(src));
+    if (basinBar) basinBar.setAttribute("aria-valuenow", String(bsn));
+    if (hudSiphon) hudSiphon.textContent = clepsydra.siphonOpen ? "OPEN" : "SEALED";
+    if (siphonRateVal) siphonRateVal.textContent = `${clepsydra.rate}x`;
+    if (siphonToggleBtn) {
+      siphonToggleBtn.textContent = clepsydra.siphonOpen ? "Seal Siphon (E)" : "Open Siphon (E)";
+      siphonToggleBtn.classList.toggle("siphon-sealed", !clepsydra.siphonOpen);
+    }
+  }
+
+  function updateClepsydra(dt) {
+    if (gameStarted && !gameOver && clepsydra.siphonOpen && clepsydra.source > 0) {
+      const flow = clepsydra.rate * 2.4 * dt;
+      const transferred = Math.min(flow, clepsydra.source, 100 - clepsydra.basin);
+      clepsydra.source -= transferred;
+      clepsydra.basin += transferred;
+
+      clepsydra.dropTimer += dt * (1.5 + clepsydra.rate * 1.1);
+      if (clepsydra.dropTimer >= 0.45 && transferred > 0) {
+        clepsydra.dropTimer = 0;
+        clepsydra.drops.push({
+          x: VIEW_WIDTH / 2 + (Math.random() - 0.5) * 4,
+          y: 26,
+          vy: 140 + clepsydra.rate * 22,
+          r: 2.2 + Math.random() * 1.6,
+        });
+      }
+    }
+
+    for (let i = clepsydra.drops.length - 1; i >= 0; i -= 1) {
+      const drop = clepsydra.drops[i];
+      drop.vy += 420 * dt;
+      drop.y += drop.vy * dt;
+      if (drop.y > LAVA_LEVEL) {
+        clepsydra.drops.splice(i, 1);
+      }
+    }
+
+    syncClepsydraUI();
+  }
+
+  function drawClepsydraSiphon(time) {
+    const cx = VIEW_WIDTH / 2;
+    ctx.save();
+
+    // Subtle hanging basalt siphon nozzle at top center
+    ctx.fillStyle = "#2b211c";
+    ctx.beginPath();
+    ctx.moveTo(cx - 18, 0);
+    ctx.lineTo(cx + 18, 0);
+    ctx.lineTo(cx + 8, 22);
+    ctx.lineTo(cx - 8, 22);
+    ctx.closePath();
+    ctx.fill();
+
+    // Nozzle glowing rim based on siphon state
+    ctx.fillStyle = clepsydra.siphonOpen ? "#6eeeff" : "#ff6b35";
+    ctx.fillRect(cx - 6, 20, 12, 3);
+
+    // Falling water drops
+    clepsydra.drops.forEach((drop) => {
+      ctx.beginPath();
+      ctx.ellipse(drop.x, drop.y, drop.r * 0.72, drop.r * 1.35, 0, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(136, 241, 255, 0.85)";
+      ctx.shadowColor = "rgba(72, 214, 240, 0.7)";
+      ctx.shadowBlur = 8;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+    });
+
+    // Delicate vertical mist sheen when flowing
+    if (gameStarted && !gameOver && clepsydra.siphonOpen && clepsydra.source > 0) {
+      const sheen = 0.08 + 0.04 * Math.sin(time * 6);
+      const grad = ctx.createLinearGradient(cx, 22, cx, LAVA_LEVEL);
+      grad.addColorStop(0, `rgba(136, 241, 255, ${sheen * 1.6})`);
+      grad.addColorStop(1, "rgba(136, 241, 255, 0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(cx - 2, 22, 4, LAVA_LEVEL - 22);
+    }
+
+    ctx.restore();
+  }
+
   function startGame() {
     gameStarted = true;
     gameOver = false;
     elapsed = 0;
     dustParticles.length = 0;
+    clepsydra.source = 100;
+    clepsydra.basin = 0;
+    clepsydra.siphonOpen = true;
+    clepsydra.drops.length = 0;
+    syncClepsydraUI();
     respawnPlayer();
     player.invulnTimer = 0;
     if (startScreen) {
@@ -804,6 +921,26 @@
     }
   }
 
+  if (siphonToggleBtn) {
+    siphonToggleBtn.addEventListener("click", () => {
+      clepsydra.siphonOpen = !clepsydra.siphonOpen;
+      syncClepsydraUI();
+    });
+  }
+  if (siphonRateInput) {
+    siphonRateInput.addEventListener("input", () => {
+      clepsydra.rate = Number(siphonRateInput.value);
+      syncClepsydraUI();
+    });
+  }
+  if (invertClepsydraBtn) {
+    invertClepsydraBtn.addEventListener("click", () => {
+      const prevSource = clepsydra.source;
+      clepsydra.source = clepsydra.basin;
+      clepsydra.basin = prevSource;
+      syncClepsydraUI();
+    });
+  }
   if (startBtn) {
     startBtn.addEventListener("click", startGame);
   }
@@ -824,6 +961,12 @@
 
     if (gameOver && (event.code === "Enter" || event.code === "KeyR")) {
       startGame();
+      return;
+    }
+
+    if (event.code === "KeyE" && !gameOver) {
+      clepsydra.siphonOpen = !clepsydra.siphonOpen;
+      syncClepsydraUI();
       return;
     }
 
@@ -866,12 +1009,14 @@
     }
 
     updatePlayer(dt);
+    updateClepsydra(dt);
 
     drawCavernBackdrop(elapsed);
     drawVolumetricGlow(elapsed);
     drawBasaltColumns();
     drawStalactites();
     drawSmoke(dt);
+    drawClepsydraSiphon(elapsed);
     platforms.forEach((p) => drawPlatform(p, elapsed));
     updateAndDrawDust(dt);
     if (!gameOver) {

@@ -58,8 +58,41 @@
 
       <footer class="game-hud">
         <span class="hud-item">STATUS: <strong id="hudStatus">READY</strong></span>
+        <span class="hud-item">SIPHON: <strong id="hudSiphon">OPEN</strong></span>
         <span class="hud-item">CYCLE: <strong id="hudCycle">00:00</strong></span>
       </footer>
+
+      <section class="clepsydra-panel" aria-label="Basalt Clepsydra water meter controls">
+        <div class="vessel-card">
+          <div class="vessel-label">
+            <span>UPPER VESSEL</span>
+            <strong id="sourcePct">100%</strong>
+          </div>
+          <div class="vessel-meter" role="progressbar" aria-label="Upper vessel water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" id="sourceBar">
+            <div class="vessel-water" id="sourceWater" style="height: 100%"></div>
+          </div>
+        </div>
+
+        <div class="siphon-controls">
+          <button id="siphonToggleBtn" class="btn btn-siphon" type="button">Seal Siphon (E)</button>
+          <div class="siphon-rate-row">
+            <label for="siphonRate">DRIP FLOW</label>
+            <input id="siphonRate" type="range" min="1" max="5" step="1" value="2" />
+            <strong id="siphonRateVal">2x</strong>
+          </div>
+          <button id="invertClepsydraBtn" class="btn btn-secondary btn-compact" type="button">Invert Vessels</button>
+        </div>
+
+        <div class="vessel-card">
+          <div class="vessel-label">
+            <span>LOWER BASIN</span>
+            <strong id="basinPct">0%</strong>
+          </div>
+          <div class="vessel-meter" role="progressbar" aria-label="Lower basin water level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="basinBar">
+            <div class="vessel-water vessel-water-basin" id="basinWater" style="height: 0%"></div>
+          </div>
+        </div>
+      </section>
     </section>
   </main>
 </body>
