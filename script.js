@@ -794,6 +794,12 @@
     }
   });
 
+  window.addEventListener("blur", () => {
+    keys.left = false;
+    keys.right = false;
+    keys.jump = false;
+  });
+
   function loop(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
