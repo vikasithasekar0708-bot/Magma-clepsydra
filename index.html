@@ -45,6 +45,15 @@
             <button id="closeInstructionsBtn" class="btn btn-secondary" type="button">Back</button>
           </div>
         </div>
+
+        <div id="gameOverScreen" class="overlay-screen overlay-hidden" role="dialog" aria-labelledby="gameOverTitle" aria-hidden="true">
+          <div class="instructions-card game-over-card">
+            <p class="start-eyebrow">CLAIMED BY THE MAGMA</p>
+            <h2 id="gameOverTitle" class="game-over-title">GAME OVER</h2>
+            <p class="game-over-stat">CYCLE SURVIVED: <strong id="finalCycle">00:00</strong></p>
+            <button id="restartBtn" class="btn btn-primary" type="button">Restart</button>
+          </div>
+        </div>
       </div>
 
       <footer class="game-hud">

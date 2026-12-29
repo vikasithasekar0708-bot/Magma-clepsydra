@@ -18,8 +18,12 @@
   const instructionsBtn = document.getElementById("instructionsBtn");
   const instructionsModal = document.getElementById("instructionsModal");
   const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+  const gameOverScreen = document.getElementById("gameOverScreen");
+  const finalCycle = document.getElementById("finalCycle");
+  const restartBtn = document.getElementById("restartBtn");
 
   let gameStarted = false;
+  let gameOver = false;
 
   const VIEW_WIDTH = 960;
   const VIEW_HEIGHT = 540;
@@ -456,7 +460,25 @@
     spawnDust(player.x, player.y + player.h, 10);
   }
 
+  function triggerGameOver() {
+    if (gameOver) return;
+    gameOver = true;
+    spawnDust(player.x, LAVA_LEVEL, 18);
+    if (finalCycle) {
+      finalCycle.textContent = formatTime(elapsed);
+    }
+    if (gameOverScreen) {
+      gameOverScreen.classList.remove("overlay-hidden");
+      gameOverScreen.setAttribute("aria-hidden", "false");
+    }
+    if (hudStatus) {
+      hudStatus.textContent = "GAME OVER";
+    }
+  }
+
   function updatePlayer(dt) {
+    if (gameOver) return;
+
     const accel = player.onGround ? 1950 : 1250;
     const friction = player.onGround ? 15 : 3.2;
     const maxSpeed = 270;
@@ -557,9 +579,10 @@
       }
     }
 
-    // Respawn if player falls into the lava
-    if (player.y > LAVA_LEVEL + 18) {
-      respawnPlayer();
+    // Detect player contact with the lava pool
+    if (gameStarted && player.y + player.h >= LAVA_LEVEL + 6) {
+      triggerGameOver();
+      return;
     }
 
     // Relax squash & stretch smoothly
@@ -760,7 +783,9 @@
 
   function startGame() {
     gameStarted = true;
+    gameOver = false;
     elapsed = 0;
+    dustParticles.length = 0;
     respawnPlayer();
     player.invulnTimer = 0;
     if (startScreen) {
@@ -770,6 +795,10 @@
       instructionsModal.classList.add("overlay-hidden");
       instructionsModal.setAttribute("aria-hidden", "true");
     }
+    if (gameOverScreen) {
+      gameOverScreen.classList.add("overlay-hidden");
+      gameOverScreen.setAttribute("aria-hidden", "true");
+    }
     if (hudStatus) {
       hudStatus.textContent = "PLAYING";
     }
@@ -777,6 +806,9 @@
 
   if (startBtn) {
     startBtn.addEventListener("click", startGame);
+  }
+  if (restartBtn) {
+    restartBtn.addEventListener("click", startGame);
   }
   if (instructionsBtn) {
     instructionsBtn.addEventListener("click", () => setInstructionsOpen(true));
@@ -787,6 +819,11 @@
   window.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && instructionsModal && !instructionsModal.classList.contains("overlay-hidden")) {
       setInstructionsOpen(false);
+      return;
+    }
+
+    if (gameOver && (event.code === "Enter" || event.code === "KeyR")) {
+      startGame();
       return;
     }
 
@@ -824,7 +861,9 @@
   function loop(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
-    elapsed += dt;
+    if (!gameOver) {
+      elapsed += dt;
+    }
 
     updatePlayer(dt);
 
@@ -835,7 +874,9 @@
     drawSmoke(dt);
     platforms.forEach((p) => drawPlatform(p, elapsed));
     updateAndDrawDust(dt);
-    drawPlayer(elapsed);
+    if (!gameOver) {
+      drawPlayer(elapsed);
+    }
     drawLava(elapsed);
     drawEmbers(dt, elapsed);
 

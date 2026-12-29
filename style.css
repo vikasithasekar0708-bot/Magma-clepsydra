@@ -301,6 +301,35 @@ body {
   box-shadow: 0 0 8px rgba(255, 90, 31, 0.8);
 }
 
+.game-over-card {
+  border-color: rgba(255, 85, 25, 0.65);
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.88),
+    0 0 46px rgba(255, 65, 18, 0.35);
+}
+
+.game-over-title {
+  font-size: clamp(1.75rem, 4vw, 2.35rem);
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #ff6e30;
+  text-shadow:
+    0 2px 0 #2e0f06,
+    0 0 22px rgba(255, 80, 20, 0.75);
+  margin-bottom: 0.75rem;
+}
+
+.game-over-stat {
+  font-size: 0.9rem;
+  letter-spacing: 0.14em;
+  color: #d8c4b4;
+  margin-bottom: 1.5rem;
+}
+
+.game-over-stat strong {
+  color: var(--magma-glow);
+}
+
 .game-hud {
   margin-top: 0.75rem;
   padding: 0.5rem 0.75rem;
