@@ -13,6 +13,13 @@
 
   const hudStatus = document.getElementById("hudStatus");
   const hudCycle = document.getElementById("hudCycle");
+  const startScreen = document.getElementById("startScreen");
+  const startBtn = document.getElementById("startBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const instructionsModal = document.getElementById("instructionsModal");
+  const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
+
+  let gameStarted = false;
 
   const VIEW_WIDTH = 960;
   const VIEW_HEIGHT = 540;
@@ -384,25 +391,45 @@
     }
   }
 
-  function drawTitleOverlay() {
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(232, 221, 212, 0.9)";
-    ctx.shadowColor = "rgba(255, 95, 30, 0.6)";
-    ctx.shadowBlur = 16;
-    ctx.font = '700 26px "Trebuchet MS", "Segoe UI", sans-serif';
-    ctx.fillText("BASALT CLEPSYDRA", VIEW_WIDTH / 2, 185);
-
-    ctx.shadowBlur = 0;
-    ctx.fillStyle = "rgba(204, 175, 152, 0.85)";
-    ctx.font = '400 12px "Trebuchet MS", "Segoe UI", sans-serif';
-    ctx.fillText("VOLCANIC CHAMBER ACTIVE", VIEW_WIDTH / 2, 214);
-    ctx.restore();
-  }
-
   let lastTime = performance.now();
   let elapsed = 0;
+
+  function setInstructionsOpen(open) {
+    if (!instructionsModal || !startScreen) return;
+    instructionsModal.classList.toggle("overlay-hidden", !open);
+    instructionsModal.setAttribute("aria-hidden", String(!open));
+    startScreen.classList.toggle("overlay-hidden", open || gameStarted);
+  }
+
+  function startGame() {
+    gameStarted = true;
+    elapsed = 0;
+    if (startScreen) {
+      startScreen.classList.add("overlay-hidden");
+    }
+    if (instructionsModal) {
+      instructionsModal.classList.add("overlay-hidden");
+      instructionsModal.setAttribute("aria-hidden", "true");
+    }
+    if (hudStatus) {
+      hudStatus.textContent = "PLAYING";
+    }
+  }
+
+  if (startBtn) {
+    startBtn.addEventListener("click", startGame);
+  }
+  if (instructionsBtn) {
+    instructionsBtn.addEventListener("click", () => setInstructionsOpen(true));
+  }
+  if (closeInstructionsBtn) {
+    closeInstructionsBtn.addEventListener("click", () => setInstructionsOpen(false));
+  }
+  window.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && instructionsModal && !instructionsModal.classList.contains("overlay-hidden")) {
+      setInstructionsOpen(false);
+    }
+  });
 
   function loop(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
@@ -417,10 +444,9 @@
     platforms.forEach((p) => drawPlatform(p, elapsed));
     drawLava(elapsed);
     drawEmbers(dt, elapsed);
-    drawTitleOverlay();
 
     if (hudCycle) {
-      hudCycle.textContent = formatTime(elapsed);
+      hudCycle.textContent = gameStarted ? formatTime(elapsed) : "00:00";
     }
 
     requestAnimationFrame(loop);
@@ -430,7 +456,7 @@
   window.addEventListener("resize", resizeCanvas);
 
   if (hudStatus) {
-    hudStatus.textContent = "ACTIVE";
+    hudStatus.textContent = "READY";
   }
 
   requestAnimationFrame(loop);

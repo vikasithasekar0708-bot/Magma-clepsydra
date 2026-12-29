@@ -19,6 +19,31 @@
         <canvas id="gameCanvas" width="960" height="540">
           Your browser does not support the HTML5 Canvas element.
         </canvas>
+
+        <div id="startScreen" class="overlay-screen" role="dialog" aria-labelledby="startTitle">
+          <div class="start-content">
+            <p class="start-eyebrow">ANCIENT OBSIDIAN TRIAL</p>
+            <h2 id="startTitle" class="start-title">BASALT CLEPSYDRA</h2>
+            <p class="start-subtitle">Outlast the rising magma before the last ember drains</p>
+
+            <div class="start-actions">
+              <button id="startBtn" class="btn btn-primary" type="button">Start Game</button>
+              <button id="instructionsBtn" class="btn btn-secondary" type="button">Instructions</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="instructionsModal" class="overlay-screen overlay-hidden" role="dialog" aria-labelledby="instructionsTitle" aria-hidden="true">
+          <div class="instructions-card">
+            <h2 id="instructionsTitle" class="instructions-title">Instructions</h2>
+            <ul class="instructions-list">
+              <li>Leap between the basalt stone platforms to stay above the molten lava.</li>
+              <li>Watch the clepsydra cycle timer and react as heat intensifies.</li>
+              <li>Avoid falling embers and shifting volcanic surges.</li>
+            </ul>
+            <button id="closeInstructionsBtn" class="btn btn-secondary" type="button">Back</button>
+          </div>
+        </div>
       </div>
 
       <footer class="game-hud">
